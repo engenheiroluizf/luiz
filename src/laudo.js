@@ -16,6 +16,7 @@ const FONT = 'Arial';
 export const PERITO = {
   nome: 'LUIZ FERNANDO DOS SANTOS',
   titulo: 'Engenheiro Civil', crea: 'CREA-SP 5069709549',
+  creaNumero: '5069709549-SP', cpf: '374.618.018-05',
   empresa: 'SANTOS ENGENHARIA', fone: '(19) 97138-1501', email: 'luizsantosengenharia@gmail.com',
 };
 
@@ -40,16 +41,16 @@ export function extensoInteiro(n) {
   if (n === 0) return 'zero';
   const bil = Math.floor(n / 1e9), mil2 = Math.floor((n % 1e9) / 1e6), mil = Math.floor((n % 1e6) / 1e3), rest = n % 1e3;
   const parts = [];
-  if (bil) parts.push(ate999(bil) + (bil === 1 ? ' bilhão' : ' bilhões'));
-  if (mil2) parts.push(ate999(mil2) + (mil2 === 1 ? ' milhão' : ' milhões'));
-  if (mil) parts.push(mil === 1 ? 'mil' : ate999(mil) + ' mil');
-  if (rest) parts.push(ate999(rest));
+  if (bil) parts.push({ txt: ate999(bil) + (bil === 1 ? ' bilhão' : ' bilhões'), val: bil });
+  if (mil2) parts.push({ txt: ate999(mil2) + (mil2 === 1 ? ' milhão' : ' milhões'), val: mil2 });
+  if (mil) parts.push({ txt: mil === 1 ? 'mil' : ate999(mil) + ' mil', val: mil });
+  if (rest) parts.push({ txt: ate999(rest), val: rest });
   let out = '';
   for (let i = 0; i < parts.length; i++) {
-    if (i === 0) out = parts[i];
+    if (i === 0) out = parts[i].txt;
     // "e" antes do último grupo só quando ele é < 100 ou centena redonda (norma culta)
-    else if (i === parts.length - 1 && (n % 1000 < 100 || n % 100 === 0)) out += ' e ' + parts[i];
-    else out += ', ' + parts[i];
+    else if (i === parts.length - 1 && (parts[i].val < 100 || parts[i].val % 100 === 0)) out += ' e ' + parts[i].txt;
+    else out += ', ' + parts[i].txt;
   }
   return out;
 }

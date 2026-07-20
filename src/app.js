@@ -7,6 +7,7 @@ import {
   buildLaudo, fmtBRL, extensoReais, grauFundamentacao, grauPrecisao,
   FUND_REGRESSAO, PERITO,
 } from './laudo.js';
+import { buildLaudoExtra } from './laudo-extra.js';
 
 /* ============================ ESTADO ====================================== */
 const VAZIO = () => ({
@@ -32,6 +33,25 @@ const VAZIO = () => ({
   anexos: ['ART nº _______ — CREA-SP', 'Matrícula atualizada do imóvel', 'Relatório completo do SisDEA (modelo, testes e gráficos)', 'Pesquisa de mercado — anúncios e fontes'],
   assinatura: { cidade: 'Campinas/SP', data: '' },
   saida: '',
+  // Campos do padrão extrajudicial (modelo RESUMO → 11 seções → Anexos I–V)
+  extra: {
+    codigo: '', proprietario: '', ocupante: 'O imóvel encontra-se desocupado',
+    objetivo: 'Determinação do valor de mercado de compra e venda.',
+    objetivoCurto: 'compra e venda',
+    cidade: '', uf: 'SP', bairro: '', liquidez: '',
+    caracterizacaoTerreno: '', coordenadas: '',
+    diagnosticoMercado: '',
+    metodoTexto: '', tituloAvaliacao: 'AVALIAÇÃO DO TERRENO', avaliacaoTexto: '',
+    totalPesquisado: '', totalUtilizado: '',
+    dadosAvaliando: [],
+    campoArbitrioPct: '15', caValorUnitBase: '', caAreaReferencia: '', caJustificativa: '',
+    caValorUnitAdotado: '', caValorTotalAdotado: '',
+    crTexto: '', crCustosNaoContemplados: '', crValorBenfeitoria: '',
+    fcJustificativa: '',
+    concValorTerreno: '', concValorBenfeitoria: '', concFC: '', concValorFinal: '',
+    concObservacao: '',
+    artNumero: '', amostraObservacao: '',
+  },
 });
 
 let dados = VAZIO();
@@ -119,7 +139,7 @@ const SECOES = [
 const COMPLETA = {
   capa: d => d.modo === 'judicial'
     ? !!(d.processo.juizo && d.processo.numero && d.imovel.tipo && d.imovel.endereco && d.imovel.matricula)
-    : !!(d.solicitante.nome && d.imovel.tipo && d.imovel.endereco && d.imovel.matricula),
+    : !!(d.solicitante.nome && d.solicitante.finalidade && d.extra.cidade && d.imovel.tipo && d.imovel.endereco && d.imovel.matricula),
   preliminares: d => d.modo !== 'judicial' || !!d.antecedentes,
   vistoria: d => !!d.vistoria.data,
   documentos: d => d.documentos.length > 0,
@@ -130,7 +150,7 @@ const COMPLETA = {
   benfeitorias: d => !d.usarBenfeitorias || !!(d.benfeitorias.cubValor && d.benfeitorias.areaEquivalente),
   nbr: d => d.fundamentacao.itens.every(x => x >= 1),
   quesitos: d => d.modo !== 'judicial' || d.quesitos.every(g => g.itens.every(q => q.pergunta && q.resposta)),
-  conclusoes: d => d.conclusoes.length > 0,
+  conclusoes: d => d.modo === 'judicial' ? d.conclusoes.length > 0 : num(d.extra.concValorFinal) != null,
   gerar: () => false,
 };
 
@@ -185,12 +205,31 @@ const FORMS = {
       ${campo('processo.intimacaoVistoriaRef', 'Ref. da intimação das partes p/ vistoria (fls./ID)', { obr: true, dica: 'fls. 131', ajuda: 'O juiz confere isso — vistoria sem ciência das partes anula o laudo.' })}
     </fieldset>
     <fieldset class="so-extrajudicial">
-      <legend>Solicitante (extrajudicial)</legend>
+      <legend>Solicitante e identificação (extrajudicial)</legend>
       <div class="linha">
-        ${campo('solicitante.nome', 'Nome / razão social', { obr: true })}
-        ${campo('solicitante.cnpj', 'CNPJ / CPF')}
+        ${campo('solicitante.nome', 'Solicitante e/ou interessado', { obr: true })}
+        ${campo('solicitante.cnpj', 'CNPJ / CPF do solicitante')}
       </div>
-      ${campo('solicitante.finalidade', 'Finalidade', { dica: 'Garantia bancária, leilão, decisão de compra...' })}
+      <div class="linha">
+        ${campo('solicitante.finalidade', 'Finalidade', { obr: true, dica: 'Aquisição, garantia bancária, leilão...' })}
+        ${campo('extra.proprietario', 'Proprietário do imóvel', { dica: 'Nome de quem consta na matrícula' })}
+      </div>
+      <div class="linha">
+        ${campo('extra.codigo', 'Código do laudo (cabeçalho)', { dica: 'GALPÃO-VOT-105-R00' })}
+        ${campo('extra.objetivo', 'Objetivo da avaliação', { dica: 'Determinação do valor de mercado de compra e venda.' })}
+      </div>
+      <div class="linha3">
+        ${campo('extra.cidade', 'Cidade', { obr: true, dica: 'Botucatu' })}
+        ${campo('extra.uf', 'UF', { dica: 'SP' })}
+        ${campo('extra.bairro', 'Bairro', { dica: 'Jardim Santa Eliza' })}
+      </div>
+      <div class="linha">
+        ${campo('extra.ocupante', 'Ocupante do imóvel', { dica: 'O imóvel encontra-se desocupado' })}
+        <label class="campo"><span>Liquidez do imóvel <b class="obr">*</b></span>
+          <select data-bind="extra.liquidez">
+            <option value=""></option><option>Alta</option><option>Média</option><option>Baixa</option>
+          </select></label>
+      </div>
     </fieldset>
     <fieldset>
       <legend>Imóvel avaliando</legend>
@@ -273,6 +312,14 @@ const FORMS = {
           <option>Simples</option><option>Normal</option><option>Superior</option><option>Fino</option><option>Luxo</option>
         </select></label>
       ${campo('imovel.descricao', 'Descrição técnica do imóvel', { tipo: 'textarea', rows: 6, obr: true, dica: 'Unidade nº..., composta por..., acabamentos..., o condomínio dispõe de...', ajuda: 'Se a área da matrícula divergir da medição, registre as duas e diga qual foi adotada e por quê.' })}
+      <div class="so-extrajudicial">
+        ${campo('extra.caracterizacaoTerreno', 'Caracterização do terreno', { tipo: 'textarea', rows: 3, dica: 'Terreno urbano com infraestrutura completa, área de 1.000,00 m², regular com 20 m de frente, plano...' })}
+        ${campo('extra.coordenadas', 'Coordenadas (Google Maps)', { dica: '-22.915834, -48.474665' })}
+      </div>
+    </fieldset>
+    <fieldset class="so-extrajudicial">
+      <legend>Diagnóstico de mercado (seção 6 do laudo)</legend>
+      ${campo('extra.diagnosticoMercado', 'Diagnóstico de mercado', { tipo: 'textarea', rows: 7, obr: true, dica: 'Contexto do município, cenário econômico, oferta e demanda do segmento, absorção de mercado... (separe os parágrafos com linha em branco)', ajuda: 'Fecha com a classificação de liquidez marcada na seção Capa.' })}
     </fieldset>
     <fieldset>
       <legend>Ônus e gravames da matrícula</legend>
@@ -294,6 +341,17 @@ const FORMS = {
       ${campo('amostra.periodoColeta', 'Período da coleta', { dica: 'junho/2026' })}
     </div>
     ${campo('amostra.criterios', 'Critérios da pesquisa', { tipo: 'textarea', rows: 3, dica: 'Apartamentos em oferta no bairro... com área privativa entre 80 e 120 m², idade e padrão compatíveis...' })}
+    <fieldset class="so-extrajudicial">
+      <legend>Método, procedimentos e pesquisa (seções 7 e 8 do laudo)</legend>
+      ${campo('extra.metodoTexto', 'Indicação do método e procedimentos', { tipo: 'textarea', rows: 5, dica: 'Para elaboração deste trabalho foi utilizado o "Método Evolutivo", com tratamento por regressão linear... A escolha do método se deu devido... A pesquisa foi realizada in loco e nos sites... Foi utilizado o programa SisDEA Home...' })}
+      <div class="linha3">
+        ${campo('extra.tituloAvaliacao', 'Título da seção 8', { dica: 'AVALIAÇÃO DO TERRENO' })}
+        ${campo('extra.totalPesquisado', 'Dados pesquisados (total)', { dica: '40' })}
+        ${campo('extra.totalUtilizado', 'Dados utilizados no modelo', { dica: '34' })}
+      </div>
+      ${campo('extra.avaliacaoTexto', 'Texto de abertura da avaliação', { tipo: 'textarea', rows: 3, dica: 'Os dados coletados foram todos de oferta através de imobiliárias e sites especializados. No total foram pesquisados X dados..., dos quais utilizou-se um total de Y após tratamento estatístico.' })}
+      ${campo('extra.amostraObservacao', 'Observação do Anexo I', { dica: '* Dados desabilitados após tratamento estatístico' })}
+    </fieldset>
     <div id="lista-amostra"></div>`,
 
   sisdea: () => `
@@ -308,7 +366,7 @@ const FORMS = {
           <option value="involutivo">Involutivo</option>
         </select></label>
       ${campo('sisdea.funcaoEstimativa', 'Função estimativa (literal do SisDEA)', { tipo: 'textarea', rows: 3, dica: 'Valor unitário = 1/(+0,000253114 −0,0000001278 × Área privativa + ...)' })}
-      ${campo('sisdea.variaveis', 'Variáveis do modelo (uma por linha)', { tipo: 'textarea', rows: 3, dica: 'Área privativa (m²)\nDistância ao polo valorizante (m)' })}
+      ${campo('sisdea.variaveis', 'Variáveis do modelo (uma por linha)', { tipo: 'textarea', rows: 3, dica: 'Área privativa (m²)\nDistância ao polo valorizante (m)', ajuda: 'No modo extrajudicial, escreva a descrição completa de cada variável na linha (tipo, amplitude da amostra, expectativa) — cada linha vira um parágrafo da seção 8.' })}
       <div class="linha3">
         ${campo('sisdea.coefDeterminacao', 'R² (determinação)', { dica: '0,8412' })}
         ${campo('sisdea.coefCorrelacao', 'r (correlação)', { dica: '0,9172' })}
@@ -320,6 +378,20 @@ const FORMS = {
         ${campo('sisdea.valorUnitMax', 'Unitário máximo (R$/m²)', { dica: '4.398,00' })}
       </div>
       <fieldset><legend>Atributos do avaliando inseridos no modelo</legend><div id="lista-atributos"></div></fieldset>
+      <fieldset class="so-extrajudicial"><legend>Dados do imóvel avaliando (tabela da seção 8.2)</legend><div id="lista-dados-avaliando"></div></fieldset>
+    </fieldset>
+    <fieldset class="so-extrajudicial">
+      <legend>Campo de Arbítrio e valor do terreno (seção 8.2)</legend>
+      <div class="linha3">
+        ${campo('extra.campoArbitrioPct', 'Campo de arbítrio (±%)', { dica: '15' })}
+        ${campo('extra.caValorUnitBase', 'Valor unitário médio (R$/m²)', { dica: '479,83' })}
+        ${campo('extra.caAreaReferencia', 'Área de referência (m²)', { dica: '1.000,00' })}
+      </div>
+      ${campo('extra.caJustificativa', 'Justificativa do ajuste dentro do campo de arbítrio', { tipo: 'textarea', rows: 3, dica: 'Utilizou-se o Campo de Arbítrio de acordo com as Normas NBR 14653-1 e 14653-2, ajustando o valor calculado em menos X% usando como referência..., pois todos os dados coletados eram valores em oferta.' })}
+      <div class="linha">
+        ${campo('extra.caValorUnitAdotado', 'Valor unitário ADOTADO (R$/m²)', { dica: '436,64' })}
+        ${campo('extra.caValorTotalAdotado', 'Valor total adotado do terreno (R$)', { dica: '436.640,00' })}
+      </div>
     </fieldset>
     <fieldset>
       <legend>Resultado da avaliação</legend>
@@ -340,18 +412,19 @@ const FORMS = {
     </fieldset>`,
 
   benfeitorias: () => `
-    <h2>Benfeitorias — Método Evolutivo</h2>
-    <p class="intro">Preencha somente quando o método for <b>evolutivo</b> (terreno pelo MCDDM + custo de reedição das benfeitorias pelo CUB, com depreciação Ross-Heidecke).</p>
+    <h2>Benfeitorias / Custo de Reedição — Método Evolutivo</h2>
+    <p class="intro">Preencha somente quando o método for <b>evolutivo</b> (terreno pelo comparativo + custo de reedição das benfeitorias pelo CUB, com depreciação). No modo extrajudicial esta é a seção "9. CUSTO DE REEDIÇÃO" do laudo.</p>
     <label class="campo campo-check">
-      <input type="checkbox" data-bind="usarBenfeitorias"> <span>Este laudo usa o método evolutivo (incluir seção de benfeitorias)</span>
+      <input type="checkbox" data-bind="usarBenfeitorias"> <span>Este laudo usa o método evolutivo (incluir custo de reedição das benfeitorias)</span>
     </label>
     <fieldset id="bloco-benfeitorias">
       <legend>Custo de reedição e depreciação</legend>
-      ${campo('benfeitorias.cubReferencia', 'Referência do CUB', { dica: 'CUB/SindusCon-SP, projeto-padrão R8-N, jun/2026' })}
+      ${campo('extra.crTexto', 'Texto de fundamentação do custo (extrajudicial)', { tipo: 'textarea', rows: 5, classe: 'so-extrajudicial', dica: 'Para o enquadramento do CUB considerou-se... Como custos não contemplados no CUB (10%) incluem-se fundações profundas e projetos. Para o BDI considerou-se o acórdão 2622/2013 do TCU... Para a vida útil foi considerada a cartilha VEIU do IBAPE/SP...' })}
+      ${campo('benfeitorias.cubReferencia', 'Referência do CUB', { dica: 'CUB/SP, galpão industrial GI, abr/2026' })}
       <div class="linha3">
-        ${campo('benfeitorias.cubValor', 'CUB (R$/m²)', { dica: '2.415,37' })}
-        ${campo('benfeitorias.areaEquivalente', 'Área equivalente (m²)', { dica: '180,00' })}
-        ${campo('benfeitorias.bdi', 'BDI (%)', { dica: '22,5' })}
+        ${campo('benfeitorias.cubValor', 'CUB (R$/m²)', { dica: '1.216,09' })}
+        ${campo('benfeitorias.areaEquivalente', 'Área construída/equivalente (m²)', { dica: '940,00' })}
+        ${campo('benfeitorias.bdi', 'BDI (%)', { dica: '22,12' })}
       </div>
       <div class="linha3">
         ${campo('benfeitorias.idade', 'Idade (anos)', { dica: '15' })}
@@ -359,9 +432,16 @@ const FORMS = {
         ${campo('benfeitorias.percentualRossHeidecke', 'Depreciação Ross-Heidecke (%)', { dica: '18,35' })}
       </div>
       <div class="linha3">
-        ${campo('benfeitorias.estadoConservacao', 'Estado de conservação', { dica: 'C - Regular' })}
-        ${campo('benfeitorias.fatorComercializacao', 'Fator de comercialização', { dica: '1,00' })}
-        ${campo('benfeitorias.valorTerreno', 'Valor do terreno (R$)', { dica: '250.000,00' })}
+        ${campo('benfeitorias.estadoConservacao', 'Estado de conservação', { dica: 'Regular' })}
+        ${campo('benfeitorias.fatorComercializacao', 'Fator de comercialização', { dica: '0,95' })}
+        ${campo('benfeitorias.valorTerreno', 'Valor do terreno (R$)', { dica: '436.640,00' })}
+      </div>
+      <div class="so-extrajudicial">
+        <div class="linha">
+          ${campo('extra.crCustosNaoContemplados', 'Custos não contemplados no CUB (%)', { dica: '10' })}
+          ${campo('extra.crValorBenfeitoria', 'Valor da benfeitoria depreciado (R$)', { dica: '1.317.622,46' })}
+        </div>
+        ${campo('extra.fcJustificativa', 'Justificativa do fator de comercialização', { tipo: 'textarea', rows: 2, dica: 'Para o fator de comercialização arbitramos 0,95 por falta de estudos atuais na região do avaliando...' })}
       </div>
     </fieldset>`,
 
@@ -379,9 +459,23 @@ const FORMS = {
 
   conclusoes: () => `
     <h2>Conclusões e Anexos</h2>
-    <p class="intro">Conclusões: bullets técnicos recapitulando vistoria, áreas, método e valores — síntese, sem argumento novo. Anexos: o que segue juntado ao laudo (a ART é obrigatória — lembre de recolhê-la antes de protocolar).</p>
-    <fieldset><legend>Conclusões (uma por linha)</legend><div id="lista-conclusoes"></div></fieldset>
-    <fieldset><legend>Anexos (viram ANEXO A, B, C... na ordem)</legend><div id="lista-anexos"></div></fieldset>`,
+    <p class="intro so-judicial">Conclusões: bullets técnicos recapitulando vistoria, áreas, método e valores — síntese, sem argumento novo. Anexos: o que segue juntado ao laudo (a ART é obrigatória — lembre de recolhê-la antes de protocolar).</p>
+    <p class="intro so-extrajudicial">No padrão extrajudicial a conclusão sai como a tabela "Valor final = (AT + AB) × FC" seguida do valor arredondado com extenso. Os Anexos I a V saem automáticos (amostra, SisDEA, fotos, documentação, ART).</p>
+    <fieldset class="so-extrajudicial">
+      <legend>Tabela de conclusão (seção 10 do laudo)</legend>
+      <div class="linha">
+        ${campo('extra.concValorTerreno', 'Avaliação do Terreno (R$)', { dica: '436.640,00' })}
+        ${campo('extra.concValorBenfeitoria', 'Avaliação da Benfeitoria (R$)', { dica: '1.317.622,46' })}
+      </div>
+      <div class="linha">
+        ${campo('extra.concFC', 'Fator de Comercialização', { dica: '0,95' })}
+        ${campo('extra.concValorFinal', 'Valor final calculado (R$)', { dica: '1.666.549,34' })}
+      </div>
+      ${campo('extra.concObservacao', 'Observação do arredondamento', { dica: 'Arredondando em 1%,' })}
+      ${campo('extra.artNumero', 'Nº da ART (Anexo V)', { dica: '28027230261234567', ajuda: 'Em branco = sai o marcador "[Juntar aqui a ART]". A ART é obrigatória antes de entregar.' })}
+    </fieldset>
+    <fieldset class="so-judicial"><legend>Conclusões (uma por linha)</legend><div id="lista-conclusoes"></div></fieldset>
+    <fieldset class="so-judicial"><legend>Anexos (viram ANEXO A, B, C... na ordem)</legend><div id="lista-anexos"></div></fieldset>`,
 
   gerar: () => `
     <h2>Gerar o Laudo (.docx)</h2>
@@ -618,7 +712,16 @@ function validar() {
     if (!d.processo.numero) pend.push('Número do processo (seção Capa)');
     if (!d.processo.intimacaoVistoriaRef) avisos.push('Sem referência da intimação das partes para a vistoria — o juiz confere isso.');
     if (!d.antecedentes) avisos.push('Antecedentes da lide vazios (seção Considerações Preliminares).');
-  } else if (!d.solicitante.nome) pend.push('Nome do solicitante (seção Capa)');
+  } else {
+    if (!d.solicitante.nome) pend.push('Nome do solicitante (seção Capa)');
+    if (!d.solicitante.finalidade) pend.push('Finalidade da avaliação (seção Capa)');
+    if (!d.extra.cidade) pend.push('Cidade do imóvel (seção Capa)');
+    if (!d.extra.liquidez) avisos.push('Classificação de liquidez não marcada (seção Capa) — sai no RESUMO.');
+    if (!d.extra.diagnosticoMercado) avisos.push('Diagnóstico de mercado vazio (seção Região e Imóvel).');
+    if (!d.extra.metodoTexto) avisos.push('Texto de indicação do método vazio (seção Pesquisa e Amostra).');
+    if (!d.extra.codigo) avisos.push('Sem código do laudo para o cabeçalho (ex.: GALPÃO-VOT-105-R00).');
+    if (!d.extra.artNumero) avisos.push('Nº da ART não informado — o Anexo V sairá com marcador de pendência.');
+  }
   if (!d.imovel.tipo) pend.push('Tipo do imóvel (seção Capa)');
   if (!d.imovel.endereco) pend.push('Endereço do imóvel (seção Capa)');
   if (!d.imovel.matricula) pend.push('Matrícula do imóvel (seção Capa)');
@@ -639,8 +742,10 @@ function validar() {
       if (q.pergunta && !q.resposta) pend.push(`Quesito ${q.n} (${g.parte || 'sem grupo'}) sem resposta — todos precisam de resposta.`);
     }));
   }
-  if (!d.conclusoes.length) avisos.push('Nenhuma conclusão cadastrada (seção Conclusões).');
-  if (!d.anexos.some(a => /ART/i.test(a))) avisos.push('Nenhum anexo menciona a ART — ela é obrigatória; lembre de recolhê-la.');
+  if (jud) {
+    if (!d.conclusoes.length) avisos.push('Nenhuma conclusão cadastrada (seção Conclusões).');
+    if (!d.anexos.some(a => /ART/i.test(a))) avisos.push('Nenhum anexo menciona a ART — ela é obrigatória; lembre de recolhê-la.');
+  }
   const mn = num(d.resultado.valorMin), mx = num(d.resultado.valorMax), va = num(d.resultado.valorAdotado);
   if (mn != null && mx != null && va != null && (va < mn || va > mx)) avisos.push('O valor adotado está fora do intervalo mínimo–máximo informado.');
   return { pend, avisos };
@@ -724,20 +829,114 @@ async function montarConfig() {
   };
 }
 
+/* Config do gerador extrajudicial (padrão RESUMO → 11 seções → Anexos I–V) */
+async function montarConfigExtra() {
+  const d = dados; const x = d.extra;
+  const fotos = [];
+  for (const f of d.fotos) {
+    const blob = await fotoGet(f.id).catch(() => null);
+    if (!blob) continue;
+    fotos.push({ data: new Uint8Array(await blob.arrayBuffer()), width: f.width, height: f.height, tipo: f.tipo, legenda: f.legenda });
+  }
+  const metodoRotulos = { MCDDM: 'Método Comparativo Direto de Dados de Mercado', evolutivo: 'Método Evolutivo', involutivo: 'Método Involutivo' };
+  const caBase = num(x.caValorUnitBase) != null ? num(x.caValorUnitBase) : num(d.sisdea.valorUnitCentral);
+  return {
+    codigo: x.codigo,
+    solicitante: d.solicitante,
+    proprietario: x.proprietario, ocupante: x.ocupante,
+    objetivo: x.objetivo, objetivoCurto: x.objetivoCurto,
+    cidade: x.cidade, uf: x.uf, bairro: x.bairro, liquidez: x.liquidez,
+    imovel: {
+      ...d.imovel,
+      areaPrivativa: num(d.imovel.areaPrivativa), areaComum: num(d.imovel.areaComum),
+      areaTotal: num(d.imovel.areaTotal), areaTerreno: num(d.imovel.areaTerreno),
+      areaConstruida: num(d.imovel.areaConstruida),
+    },
+    vistoria: d.vistoria,
+    regiao: d.regiao,
+    caracterizacaoImovel: d.imovel.descricao,
+    caracterizacaoTerreno: x.caracterizacaoTerreno,
+    coordenadas: x.coordenadas,
+    diagnosticoMercado: x.diagnosticoMercado,
+    metodoRotulo: metodoRotulos[d.metodologia.metodo] || d.metodologia.metodo,
+    metodoTexto: x.metodoTexto,
+    tituloAvaliacao: x.tituloAvaliacao,
+    avaliacaoTexto: x.avaliacaoTexto,
+    variaveis: d.sisdea.variaveis.split('\n').map(s => s.trim()).filter(Boolean),
+    fundamentacao: { itens: d.fundamentacao.itens },
+    dadosAvaliando: x.dadosAvaliando.filter(a => a.variavel),
+    sisdea: {
+      funcaoEstimativa: d.sisdea.funcaoEstimativa,
+      coefCorrelacao: d.sisdea.coefCorrelacao, coefDeterminacao: d.sisdea.coefDeterminacao,
+      nivelConfianca: num(d.sisdea.nivelConfianca) || 80,
+      valorUnitMin: num(d.sisdea.valorUnitMin), valorUnitCentral: num(d.sisdea.valorUnitCentral), valorUnitMax: num(d.sisdea.valorUnitMax),
+    },
+    totalPesquisado: x.totalPesquisado, totalUtilizado: x.totalUtilizado,
+    campoArbitrio: caBase != null ? {
+      pct: num(x.campoArbitrioPct) != null ? num(x.campoArbitrioPct) : 15,
+      valorUnitBase: caBase,
+      areaReferencia: num(x.caAreaReferencia) || num(d.imovel.areaTerreno),
+      justificativa: x.caJustificativa,
+      valorUnitAdotado: num(x.caValorUnitAdotado),
+      valorTotalAdotado: num(x.caValorTotalAdotado),
+    } : null,
+    custoReedicao: d.usarBenfeitorias ? {
+      texto: x.crTexto,
+      cubReferencia: d.benfeitorias.cubReferencia, cubValor: num(d.benfeitorias.cubValor),
+      area: num(d.benfeitorias.areaEquivalente),
+      custosNaoContempladosPct: num(x.crCustosNaoContemplados),
+      bdi: num(d.benfeitorias.bdi),
+      idade: num(d.benfeitorias.idade), vidaUtil: num(d.benfeitorias.vidaUtil),
+      estadoConservacao: d.benfeitorias.estadoConservacao,
+      depreciacaoPct: num(d.benfeitorias.percentualRossHeidecke),
+      valorBenfeitoria: num(x.crValorBenfeitoria),
+    } : null,
+    fatorComercializacao: { valor: num(d.benfeitorias.fatorComercializacao), justificativa: x.fcJustificativa },
+    conclusao: {
+      dataReferencia: d.resultado.dataBase,
+      valorTerreno: num(x.concValorTerreno) != null ? num(x.concValorTerreno) : num(x.caValorTotalAdotado),
+      valorBenfeitoria: num(x.concValorBenfeitoria) != null ? num(x.concValorBenfeitoria) : num(x.crValorBenfeitoria),
+      fc: num(x.concFC) != null ? num(x.concFC) : num(d.benfeitorias.fatorComercializacao),
+      valorFinal: num(x.concValorFinal),
+      valorAdotado: num(d.resultado.valorAdotado),
+      observacao: x.concObservacao,
+    },
+    anexosLista: [
+      'Tabela de dados amostrais',
+      'Cálculos – modelos de regressão, tratamentos estatísticos e projeções de valor',
+      'Documentação Fotográfica',
+      'Documentação do imóvel',
+      'ART – Anotação de Responsabilidade Técnica',
+    ],
+    amostra: {
+      elementos: d.amostra.elementos.filter(e => e.endereco).map((e, i) => ({
+        id: i + 1, endereco: e.endereco, area: num(e.area) || 0, valor: num(e.valor) || 0,
+        informante: e.informante, fonte: e.fonte,
+      })),
+      observacao: x.amostraObservacao,
+    },
+    fotos,
+    documentos: d.documentos.filter(dd => dd.titulo),
+    artNumero: x.artNumero || null,
+    assinatura: d.assinatura,
+  };
+}
+
 async function gerar() {
   const st = $('#status-gerar');
   const { pend } = validar();
   if (pend.length) { st.textContent = 'Resolva as pendências acima antes de gerar.'; st.className = 'erro'; return; }
   st.textContent = 'Gerando…'; st.className = '';
   try {
-    const cfg = await montarConfig();
-    const doc = buildLaudo(cfg);
+    const doc = dados.modo === 'extrajudicial'
+      ? buildLaudoExtra(await montarConfigExtra())
+      : buildLaudo(await montarConfig());
     const blob = await Packer.toBlob(doc);
     let nome = dados.saida.trim();
     if (!nome) {
       nome = dados.modo === 'judicial'
         ? 'Laudo Pericial de Avaliacao - Proc ' + (dados.processo.numero || 'sem numero') + '.docx'
-        : 'Laudo de Avaliacao - ' + (dados.nomeTrabalho || dados.imovel.tipo || 'imovel') + '.docx';
+        : 'Laudo de Avaliacao - ' + (dados.extra.codigo || dados.nomeTrabalho || dados.imovel.tipo || 'imovel') + '.docx';
       nome = nome.replace(/[\\/:*?"<>|]/g, '-');
     }
     if (!/\.docx$/i.test(nome)) nome += '.docx';
@@ -777,6 +976,7 @@ async function importar(file) {
   const pacote = JSON.parse(await file.text());
   if (!pacote.dados) { alert('Arquivo inválido — não é um backup deste aplicativo.'); return; }
   dados = Object.assign(VAZIO(), pacote.dados);
+  dados.extra = Object.assign(VAZIO().extra, pacote.dados.extra || {});
   for (const [id, f] of Object.entries(pacote.fotosB64 || {})) {
     const bin = Uint8Array.from(atob(f.b64), c => c.charCodeAt(0));
     await fotoPut(id, new Blob([bin], { type: f.mime }));
@@ -860,6 +1060,11 @@ function abrirSecao(id) {
       { campo: 'nome', rotulo: 'Atributo', dica: 'Área privativa', largura: 1.4 },
       { campo: 'valor', rotulo: 'Valor', dica: '98,00 m²', largura: 1 },
     ], { rotuloAdd: 'Adicionar atributo', vazio: 'Nenhum atributo informado.' });
+    listaEditor($('#lista-dados-avaliando'), dados.extra.dadosAvaliando, [
+      { campo: 'variavel', rotulo: 'Variável', dica: 'Área (m²)', largura: 1.4 },
+      { campo: 'conteudo', rotulo: 'Conteúdo', dica: '1.000,00', largura: 1 },
+      { campo: 'extrapolacao', rotulo: 'Extrapolação', dica: 'Não / Sim / desabilitada', largura: 1 },
+    ], { rotuloAdd: 'Adicionar variável do avaliando', vazio: 'Nenhuma variável informada.' });
     previewExtenso();
   }
 
@@ -899,7 +1104,12 @@ window.addEventListener('beforeunload', () => { clearTimeout(salvarT); salvar();
 window.addEventListener('DOMContentLoaded', () => {
   try {
     const salvo = localStorage.getItem(LS_KEY);
-    if (salvo) dados = Object.assign(VAZIO(), JSON.parse(salvo));
+    if (salvo) {
+      const lido = JSON.parse(salvo);
+      dados = Object.assign(VAZIO(), lido);
+      // trabalhos salvos por versões antigas podem não ter todos os campos de "extra"
+      dados.extra = Object.assign(VAZIO().extra, lido.extra || {});
+    }
   } catch (e) { console.error(e); }
   $('#perito-nome').textContent = PERITO.nome;
   $('#perito-crea').textContent = PERITO.titulo + ' — ' + PERITO.crea;

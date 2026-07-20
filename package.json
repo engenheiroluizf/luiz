@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node test/gera-exemplo.js",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "test:extra": "node test/gera-exemplo-extra.js"
   },
   "repository": {
     "type": "git",

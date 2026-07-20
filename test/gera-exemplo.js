@@ -5,12 +5,17 @@ import { buildLaudo, extensoReais, grauFundamentacao, grauPrecisao } from '../sr
 import { writeFileSync } from 'fs';
 import assert from 'assert';
 
-// PNG 4x3 vermelho (válido) para simular foto da vistoria
-const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAABS3WWCAAAAFUlEQVR4nGP8z8Dwn4EIwESMolGFAF9wAxHwCXKGAAAAAElFTkSuQmCC';
-const png = Uint8Array.from(Buffer.from(PNG_B64, 'base64'));
+// PNG válido (CRCs corretos) para simular foto da vistoria — um PNG corrompido
+// dentro do DOCX faz o Word pedir reparo na abertura.
+import { pngValido } from './png-valido.js';
+const png = pngValido(40, 30, [0x1d, 0x3a, 0x5f]);
 
 assert.equal(extensoReais(400000), 'quatrocentos mil reais');
 assert.equal(extensoReais(1250.5), 'mil, duzentos e cinquenta reais e cinquenta centavos');
+assert.equal(extensoReais(1650000), 'um milhão, seiscentos e cinquenta mil reais');
+assert.equal(extensoReais(1100), 'mil e cem reais');
+assert.equal(extensoReais(2050), 'dois mil e cinquenta reais');
+assert.equal(extensoReais(2000000), 'dois milhões de reais');
 assert.deepEqual(grauFundamentacao([3, 2, 2, 3, 3, 3]), { pontos: 16, grau: 'Grau II' });
 assert.deepEqual(grauFundamentacao([3, 3, 3, 3, 3, 3]), { pontos: 18, grau: 'Grau III' });
 assert.equal(grauPrecisao(3805, 4102, 4398).grau, 'Grau III');

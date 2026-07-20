@@ -1,8 +1,14 @@
 # Aplicativo Laudo de Avaliação — Santos Engenharia
 
-Aplicativo de página única para montar o **Laudo de Avaliação de imóvel** (judicial ou
-extrajudicial) preenchendo as informações **seção por seção** e gerando o arquivo
-**Word (.docx)** no padrão Santos Engenharia — NBR 14653 / CPC art. 473.
+Aplicativo de página única para montar o **Laudo de Avaliação de imóvel** preenchendo
+as informações **seção por seção** e gerando o arquivo **Word (.docx)**. Dois formatos:
+
+- **Judicial** — padrão pericial (perito nomeado): capa com vara/comarca, sumário,
+  quadro-resumo, seções I a X em romanos, quesitos, declarações — NBR 14653 / CPC 473.
+- **Extrajudicial** — reproduz o modelo real da Santos Engenharia (ex.:
+  GALPÃO-VOT-105-R00): página RESUMO em tabelas, seções 1 a 11 (Times New Roman,
+  títulos sublinhados), campo de arbítrio, custo de reedição (CUB/BDI/VEIU),
+  conclusão (AT + AB) × FC e Anexos I a V.
 
 ## Como usar (sem instalar nada)
 
@@ -41,10 +47,12 @@ Na seção "Gerar o Laudo": **Exportar dados (.json)** salva todo o trabalho
 
 ```bash
 npm install        # dependências (docx, esbuild)
-npm test           # gera test/laudo-exemplo.docx e valida o pacote
+npm test           # gera test/laudo-exemplo.docx (judicial) e valida o pacote
+npm run test:extra # gera test/laudo-exemplo-extra.docx (padrão extrajudicial real)
 npm run build      # empacota tudo em dist/LaudoSantosEngenharia.html
 ```
 
-- `src/laudo.js` — gerador do DOCX (layout, textos-padrão, tabelas NBR)
+- `src/laudo.js` — gerador judicial (layout pericial, textos-padrão, tabelas NBR)
+- `src/laudo-extra.js` — gerador extrajudicial (modelo real RESUMO → 11 seções → Anexos)
 - `src/app.js` — interface por seções, salvamento automático, validação
 - `src/index.html` — casca visual (cores Santos Engenharia)
