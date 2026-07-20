@@ -1,0 +1,23 @@
+{
+  "name": "laudo-app",
+  "version": "1.0.0",
+  "description": "Aplicativo de montagem de Laudo de Avaliação — Santos Engenharia",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/gera-exemplo.js",
+    "build": "node scripts/build.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "http://local_proxy@127.0.0.1:41729/git/engenheiroluizf/luiz"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "docx": "^9.7.1",
+    "esbuild": "^0.28.1",
+    "playwright-core": "^1.61.1"
+  }
+}

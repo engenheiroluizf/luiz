@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laudo de Avaliação — Santos Engenharia</title>
+<style>
+:root {
+  --navy: #1d3a5f; --orange: #e8a32c; --lblue: #2aa7d6; --line: #e3e9f0; --grey: #5a6b7d;
+  --bg: #f4f7fa; --card: #ffffff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; background: var(--bg); color: #23303d; }
+#app { display: flex; height: 100vh; }
+
+/* ---------- barra lateral ---------- */
+#lateral { width: 300px; min-width: 300px; background: var(--navy); color: #fff; display: flex; flex-direction: column; }
+#marca { padding: 18px 18px 14px; border-bottom: 3px solid var(--orange); }
+#marca h1 { margin: 0; font-size: 19px; letter-spacing: 1px; }
+#marca h1 span { color: var(--orange); }
+#marca p { margin: 6px 0 0; font-size: 12px; color: #b9c6d4; }
+#nav { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
+.nav-item { padding: 9px 16px; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-left: 4px solid transparent; }
+.nav-item:hover { background: #27496e; }
+.nav-item.ativo { background: #16304f; border-left-color: var(--orange); font-weight: bold; }
+.nav-item.apagado { opacity: .45; }
+.nav-item .num { color: var(--lblue); font-size: 11px; min-width: 30px; font-weight: bold; }
+.nav-item .check { margin-left: auto; color: #6fdc8c; font-weight: bold; }
+#rodape-lateral { padding: 10px 16px; font-size: 11px; color: #b9c6d4; border-top: 1px solid #2c4a70; }
+#status-salvo { display: block; color: #6fdc8c; margin-top: 3px; }
+
+/* ---------- conteúdo ---------- */
+#conteudo { flex: 1; overflow-y: auto; padding: 28px 36px 80px; max-width: 1100px; }
+h2 { color: var(--navy); border-bottom: 3px solid var(--orange); padding-bottom: 8px; margin: 0 0 12px; }
+h3 { color: var(--navy); margin: 18px 0 8px; }
+.intro { color: var(--grey); font-size: 13.5px; line-height: 1.5; margin: 0 0 18px; }
+.nota { color: var(--grey); font-size: 13px; font-style: italic; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; background: var(--card); margin: 0 0 18px; padding: 14px 16px 16px; }
+legend { color: var(--navy); font-weight: bold; font-size: 13.5px; padding: 0 8px; }
+.campo { display: block; margin: 0 0 12px; flex: 1; }
+.campo > span { display: block; font-size: 12.5px; font-weight: bold; color: var(--navy); margin-bottom: 4px; }
+.campo small { display: block; color: var(--grey); font-size: 11.5px; margin-top: 3px; }
+.obr { color: #c0392b; }
+input[type=text], textarea, select { width: 100%; padding: 8px 10px; border: 1px solid #c8d4e0; border-radius: 6px; font: inherit; font-size: 13.5px; background: #fff; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--lblue); border-color: var(--lblue); }
+textarea { resize: vertical; }
+.linha { display: flex; gap: 14px; }
+.linha3 { display: flex; gap: 14px; }
+.linha .campo, .linha3 .campo { flex: 1; }
+.campo-check { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.campo-check input { width: 18px; height: 18px; }
+.campo-check span { font-weight: bold; color: var(--navy); font-size: 13.5px; }
+
+/* ---------- listas dinâmicas ---------- */
+.tab-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.tab-linha { display: flex; gap: 8px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.tab-num { min-width: 58px; text-align: center; font-size: 11px; font-weight: bold; color: var(--lblue); padding-top: 10px; }
+.btn-mini { border: 1px solid #c8d4e0; background: #fff; border-radius: 6px; cursor: pointer; padding: 6px 8px; color: var(--grey); }
+.btn-mini:hover { background: #fbe9e7; color: #c0392b; }
+.btn { border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; }
+.btn-pri { background: var(--orange); color: #1d2a38; }
+.btn-pri:hover { filter: brightness(1.08); }
+.btn-sec { background: var(--navy); color: #fff; }
+.btn-sec:hover { background: #27496e; }
+.btn-perigo { background: #fff; color: #c0392b; border: 1px solid #c0392b; }
+.btn-add { margin-top: 2px; }
+
+/* ---------- fotos ---------- */
+.grade-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+.foto-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.foto-card img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; background: #e9eef4; }
+.foto-num { font-size: 11px; font-weight: bold; color: var(--lblue); }
+.foto-acoes { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* ---------- quesitos ---------- */
+.grupo-quesito legend { display: flex; gap: 8px; align-items: center; width: 100%; }
+.grupo-quesito .inp-parte { font-weight: bold; }
+.quesito { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.quesito-topo { display: flex; gap: 8px; align-items: flex-start; }
+.inp-n { width: 56px !important; text-align: center; }
+.inp-resposta { border-left: 4px solid var(--orange) !important; }
+
+/* ---------- NBR ---------- */
+.fund-item { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+.fund-desc { font-size: 13px; margin-bottom: 8px; color: #23303d; }
+.fund-ops { display: flex; gap: 8px; }
+.fund-op { flex: 1; border: 1px solid #c8d4e0; border-radius: 8px; padding: 8px; font-size: 11.5px; cursor: pointer; }
+.fund-op small { color: var(--grey); }
+.fund-op.ativo { background: #fdf3df; border-color: var(--orange); box-shadow: 0 0 0 2px var(--orange) inset; }
+.fund-op input { display: none; }
+.painel-grau { background: var(--navy); color: #fff; border-radius: 8px; padding: 14px 16px; font-size: 15px; display: flex; flex-direction: column; gap: 6px; border-left: 6px solid var(--orange); }
+.painel-grau b { color: var(--orange); }
+
+/* ---------- gerar ---------- */
+.ok-box { background: #e8f7ee; border: 1px solid #6fdc8c; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; color: #1c6b3c; font-weight: bold; }
+.pend-box { background: #fdecea; border: 1px solid #e57368; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; color: #7c261c; }
+.aviso-box { background: #fdf3df; border: 1px solid var(--orange); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; color: #6b4d10; }
+.pend-box ul, .aviso-box ul { margin: 6px 0 0 18px; padding: 0; }
+.resumo-valor { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--lblue); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
+.acoes-gerar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+#status-gerar.ok { color: #1c6b3c; font-weight: bold; }
+#status-gerar.erro { color: #c0392b; font-weight: bold; }
+.extenso { background: #f2f6fa; border-left: 4px solid var(--lblue); padding: 8px 12px; border-radius: 6px; color: var(--navy); font-size: 13.5px; margin: 0 0 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+
+@media (max-width: 800px) {
+  #app { flex-direction: column; }
+  #lateral { width: 100%; min-width: 0; }
+  #nav { display: flex; flex-wrap: wrap; }
+  .linha, .linha3, .fund-ops { flex-direction: column; }
+  #conteudo { padding: 18px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="lateral">
+    <div id="marca">
+      <h1>SANTOS <span>ENGENHARIA</span></h1>
+      <p><span id="perito-nome"></span><br><span id="perito-crea"></span></p>
+    </div>
+    <ul id="nav"></ul>
+    <div id="rodape-lateral">
+      Laudo de Avaliação — NBR 14653 / CPC 473
+      <span id="status-salvo">Preenchimento salvo automaticamente neste navegador.</span>
+    </div>
+  </aside>
+  <main id="conteudo"></main>
+</div>
+<script>
+/*__BUNDLE__*/
+</script>
+</body>
+</html>
